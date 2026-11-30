@@ -37,7 +37,7 @@
     return `<div class="fade-in wallet">
       <p class="ch-label">Cartera</p>
       <h2 class="ch-title">Tus vales</h2>
-      <p class="ch-sub">Canjéalos cuando quieras: me llega un aviso al momento.</p>
+      <p class="ch-sub">Canjéalos cuando quieras y enséñamelo para cobrártelo.</p>
       <div class="wallet-list">${list.map((v) => {
         const u = used[v.day];
         return `<div class="vale-card${u ? ' used' : ''}" data-day="${v.day}">
@@ -48,27 +48,8 @@
     </div>`;
   }
 
-  async function notify(v) {
-    const n = C.avisos || {};
-    if (!n.topic) return false;
-    const prueba = A.preview() ? '[Prueba] ' : '';
-    try {
-      const r = await fetch(n.servidor || 'https://ntfy.sh/', {
-        method: 'POST',
-        body: JSON.stringify({
-          topic: n.topic,
-          title: `${prueba}${C.nombre} ha canjeado un vale`,
-          message: `${v.titulo}${v.texto ? ' · ' + v.texto : ''} (día ${v.day})`,
-          tags: ['gift'],
-          priority: 4,
-        }),
-      });
-      return r.ok;
-    } catch (_) { return false; }
-  }
-
   let armed = null, armTimer = 0;
-  async function onWalletClick(e) {
+  function onWalletClick(e) {
     const b = e.target.closest('.vale-btn');
     if (!b) return;
     const card = b.closest('.vale-card');
@@ -86,19 +67,15 @@
     }
     armed = null;
     clearTimeout(armTimer);
-    b.disabled = true;
-    b.textContent = 'Enviando…';
-    const v = vales().find((x) => x.day === day);
     const used = redeemed();
     used[day] = new Date().toISOString();
     save(key('vales'), used);
-    const sent = await notify(v);
     card.classList.add('used', 'just-used');
     b.outerHTML = `<span class="vale-stamp">Canjeado<br><small>${fecha(used[day])}</small></span>`;
     vibrate([20, 40, 60]);
     const r = card.getBoundingClientRect();
     fx() && fx().confetti(r.left + r.width / 2, r.top + r.height / 2, 70);
-    A.toast(sent ? 'Canjeado. Ya me ha llegado el aviso' : 'Canjeado. Enséñamelo cuando nos veamos');
+    A.toast('Canjeado. Enséñamelo cuando nos veamos');
     renderWalletBtn();
   }
 

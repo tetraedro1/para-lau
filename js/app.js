@@ -145,8 +145,10 @@
     if (PREVIEW) return SIM_DAY ?? TOTAL;
     const p = madrid();
     if (p.year > C.year) return TOTAL;
-    if (p.year === C.year && p.month === 12) return Math.min(p.day, TOTAL);
-    return 0;
+    let day = p.year === C.year && p.month === 12 ? Math.min(p.day, TOTAL) : 0;
+    // "abiertosYa": doors handed out early, open from the moment it's published
+    if (p.year === C.year && C.abiertosYa) day = Math.max(day, Math.min(TOTAL, +C.abiertosYa || 0));
+    return day;
   }
   function daysToStart() {
     const p = madrid();
@@ -474,7 +476,7 @@
       el.classList.add('shake', 'denied');
       setTimeout(() => el.classList.remove('shake', 'denied'), 900);
       vibrate([20, 40, 20]);
-      const n = unlocked === 0 ? daysToStart() + day - 1 : day - unlocked;
+      const n = Math.max(1, daysToStart() + day - 1);
       toast(DENIED[deniedCount++ % DENIED.length](n));
       return;
     }
@@ -1599,8 +1601,9 @@
       el.innerHTML = opened.size >= TOTAL ? `Feliz Navidad, <b>${esc(C.nombre)}</b>` : 'Todas las puertas están abiertas';
       return;
     }
-    const s = secsToMidnight();
     const next = unlocked + 1;
+    // if an early door shifted things, the next one may be more than a night away
+    const s = secsToMidnight() + 86400 * Math.max(0, daysToStart() + next - 2);
     el.innerHTML = `La puerta <b>${next}</b> se abre en <b>${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}</b>`;
   }
 
