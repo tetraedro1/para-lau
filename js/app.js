@@ -560,6 +560,7 @@
       ${d.texto ? `<p class="reveal-text">${esc(d.texto)}</p>` : ''}
       ${d.plan ? `<div class="reveal-plan">${CLOCK_SVG}<span>${esc(d.plan)}</span></div>` : ''}
       ${d.nota ? `<p class="reveal-note">${esc(d.nota)}</p>` : ''}
+      ${d.vale ? `<div class="vale-ticket"><span class="vale-label">Vale</span><strong>${esc(d.vale.titulo)}</strong>${d.vale.texto ? `<span>${esc(d.vale.texto)}</span>` : ''}<em>Guardado en tu cartera de vales</em></div>` : ''}
     </div>`;
   }
 
@@ -572,6 +573,7 @@
     dot.classList.add('pop');
     setTimeout(() => dot.classList.remove('pop'), 400);
     updateStatus();
+    document.dispatchEvent(new CustomEvent('adv:opened', { detail: day }));
   }
 
   function celebrate() {
@@ -1693,7 +1695,7 @@
     bar.innerHTML = `Modo prueba <button type="button" data-a="reset">Reiniciar</button><button type="button" data-a="intro">Ver sobre</button>`;
     bar.addEventListener('click', (e) => {
       const a = e.target.dataset.a;
-      if (a === 'reset') { opened = new Set(); store.save(opened); refreshDoors(); updateStatus(); toast('Puertas cerradas otra vez'); }
+      if (a === 'reset') { opened = new Set(); store.save(opened); refreshDoors(); updateStatus(); document.dispatchEvent(new Event('adv:reset')); toast('Puertas cerradas otra vez'); }
       if (a === 'intro') { try { sessionStorage.removeItem('adv-intro'); } catch (_) {} location.reload(); }
     });
     document.body.appendChild(bar);
@@ -1722,6 +1724,9 @@
     initMusic().then((fn) => { startMusic = fn; });
     initPreviewBar();
     startClock();
+    // shared with extras.js (vouchers wallet and photo puzzle)
+    window.ADV_API = { getDay, isOpened: (d) => opened.has(d), preview: () => PREVIEW, toast, total: TOTAL };
+    document.dispatchEvent(new Event('adv:ready'));
   }
 
   boot();

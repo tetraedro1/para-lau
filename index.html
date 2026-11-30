@@ -49,6 +49,20 @@
   </header>
   <section class="grid" id="grid" aria-label="Puertas del calendario"></section>
 
+  <section class="puzle-card on-scroll" id="puzle-card" hidden>
+    <p class="eyebrow">Nuestro puzle</p>
+    <h2 class="game-title">Una pieza por cada puerta</h2>
+    <p class="game-desc" id="puzle-sub"></p>
+    <div class="puzle" id="puzle"></div>
+    <p class="puzle-text" id="puzle-text"></p>
+  </section>
+
+  <button class="wallet-btn on-scroll" id="wallet-btn" type="button" hidden>
+    <span class="wallet-ic"><svg viewBox="0 0 24 24"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM15 7v2M15 11v2M15 15v2"/></svg></span>
+    <span class="wallet-txt"><b>Tus vales</b><span id="wallet-count"></span></span>
+    <svg class="wallet-arrow" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+  </button>
+
   <section class="game-card on-scroll" id="game-card">
     <div class="game-art" aria-hidden="true">
       <span class="fall f1"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6l-5.4 2.9 1.2-6-4.5-4.2 6.1-.7z"/></svg></span>
@@ -108,6 +122,7 @@
 <script src="js/contenido.js" defer></script>
 <script src="js/app.js" defer></script>
 <script src="js/personaje.js" defer></script>
+<script src="js/extras.js" defer></script>
 <script src="js/arcade.js" defer></script>
 </body>
 </html>
