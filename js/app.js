@@ -2,6 +2,15 @@
   'use strict';
 
   const C = window.ADVIENTO;
+  // a new "reinicio" value wipes every saved progress key (doors, arcade, secrets)
+  try {
+    const R = C.reinicio && String(C.reinicio);
+    if (R && localStorage.getItem('adv-reinicio') !== R) {
+      Object.keys(localStorage).filter((k) => k.startsWith('adv-')).forEach((k) => localStorage.removeItem(k));
+      sessionStorage.removeItem('adv-intro');
+      localStorage.setItem('adv-reinicio', R);
+    }
+  } catch (_) {}
   const TOTAL = 24;
   const TZ = 'Europe/Madrid';
   const params = new URLSearchParams(location.search);
