@@ -299,7 +299,7 @@
     const meta = metaOf(id);
     const prev = state.records[id] || 0;
     const record = score > prev;
-    if (record) state.records[id] = score;
+    if (record || state.records[id] == null) state.records[id] = score;
     const beatenNow = score >= meta && !state.superados.includes(id);
     if (beatenNow) state.superados.push(id);
     const allNow = state.superados.length >= LISTA.length && !state.final;
@@ -436,7 +436,11 @@
   // games whose file exists; the rest still show as medals
   const LISTOS = new Set(LISTA.map((g) => g.id));
   function pickRandom() {
-    const pool = LISTA.filter((g) => LISTOS.has(g.id) && g.id !== state.ultimo);
+    // beaten games leave the rotation; once all are beaten, any game can come up again
+    const avail = LISTA.filter((g) => LISTOS.has(g.id));
+    const pending = avail.filter((g) => !state.superados.includes(g.id));
+    const base = pending.length ? pending : avail;
+    const pool = base.length > 1 ? base.filter((g) => g.id !== state.ultimo) : base;
     const g = pool[(Math.random() * pool.length) | 0];
     state.ultimo = g.id;
     save();
@@ -452,7 +456,9 @@
       // slot-machine style roll through titles
       const steps = REDUCED ? 1 : 16;
       for (let i = 0; i < steps; i++) {
-        nameBox.textContent = LISTA[(Math.random() * LISTA.length) | 0].titulo;
+        // only games she has already played show their name; the rest stay a mystery
+        const g = LISTA[(Math.random() * LISTA.length) | 0];
+        nameBox.textContent = state.records[g.id] != null ? g.titulo : '¿ ? ?';
         nameBox.classList.remove('tick'); void nameBox.offsetWidth; nameBox.classList.add('tick');
         await wait(40 + i * i * 1.2);
       }
@@ -469,11 +475,14 @@
   function renderMedals() {
     const box = $('#arc-medals');
     const done = state.superados.length;
-    $('#arc-progress').textContent = `${done} de ${LISTA.length} superados`;
+    $('#arc-progress').textContent = `${done} de ${LISTA.length} superados` + (done ? ' · toca uno con ★ para repetirlo' : '');
     box.innerHTML = LISTA.map((g, i) => {
       const ok = state.superados.includes(g.id);
       const tried = state.records[g.id] != null;
-      return `<i class="${ok ? 'ok' : tried ? 'tried' : ''}" title="${esc(g.titulo)}">${mini(g.id)}${ok ? '<b>★</b>' : ''}</i>`;
+      if (!ok && !tried) return '<i class="hidden" title="Por descubrir">?</i>';
+      // beaten games no longer come up at random, so their medal opens them directly
+      if (ok) return `<i class="ok" role="button" tabindex="0" data-replay="${g.id}" title="Jugar a ${esc(g.titulo)}" aria-label="Jugar a ${esc(g.titulo)}">${mini(g.id)}<b>★</b></i>`;
+      return `<i class="tried" title="${esc(g.titulo)}">${mini(g.id)}</i>`;
     }).join('');
   }
 
@@ -493,6 +502,10 @@
       new IntersectionObserver((en) => card.classList.toggle('paused-off', !en[0].isIntersecting)).observe(card);
     }
     $('#play').addEventListener('click', () => openGame(chosen.id));
+    const medals = $('#arc-medals');
+    const replay = (e) => { const m = e.target.closest('[data-replay]'); if (m) openGame(m.dataset.replay); };
+    medals.addEventListener('click', replay);
+    medals.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); replay(e); } });
     if (CFG.premioFinal) $('#arc-final').textContent = 'Supera los 20 y hay premio gordo';
   }
 
