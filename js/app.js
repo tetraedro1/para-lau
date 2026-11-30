@@ -520,7 +520,7 @@
   (() => {
     let startY = null, dy = 0, startT = 0;
     card.addEventListener('touchstart', (e) => {
-      if (card.scrollTop > 0 || e.target.closest('canvas, .hold-btn, .globe, .quiz-opts')) return;
+      if (card.scrollTop > 0 || e.target.closest('canvas, .hold-btn, .globe, .quiz-opts, .cookie, .bow-box, .lights, .candle-wrap')) return;
       startY = e.touches[0].clientY; dy = 0; startT = Date.now();
     }, { passive: true });
     card.addEventListener('touchmove', (e) => {
@@ -634,6 +634,47 @@
             toast(q.fallo || 'Casi… prueba otra vez');
           }
         });
+        break;
+      }
+      case 'galleta': {
+        showSheet(`<div class="fade-in">${head('Una galleta de la suerte', 'Tócala hasta que se rompa')}
+          <button class="cookie" type="button" aria-label="Romper la galleta">
+            <span class="cookie-paper">algo bonito te espera</span>
+            <span class="cookie-half l"></span><span class="cookie-half r"></span>
+            <svg class="cookie-crack" viewBox="0 0 160 160"><path d="M80 0L80 14L72 40L86 62L74 86L88 110L78 146L80 160"/></svg>
+          </button>
+          <div class="shake-count">${'<i></i>'.repeat(3)}</div></div>`);
+        cleanup = initCookie(() => revealNow(day, d, true));
+        break;
+      }
+      case 'lazo': {
+        showSheet(`<div class="fade-in">${head('Deshaz el lazo', 'Tira de la cinta hacia abajo')}
+          <div class="bow-box">
+            <div class="bb-box"></div><div class="bb-lid"></div>
+            <div class="bb-tail"><button class="ribbon-knob" type="button" aria-label="Tirar del lazo"></button></div>
+            <div class="bb-bow"><i></i><i></i><b></b></div>
+          </div></div>`);
+        cleanup = initRibbon(() => revealNow(day, d, true));
+        break;
+      }
+      case 'luces': {
+        showSheet(`<div class="fade-in">${head('Enciende las luces', 'Toca cada bombilla')}
+          <div class="lights"></div></div>`);
+        cleanup = initLights(() => revealNow(day, d, true));
+        break;
+      }
+      case 'vela': {
+        const mic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+        showSheet(`<div class="fade-in">${head('Sopla la vela', 'Pasa el dedo por encima de la llama')}
+          <div class="candle-wrap" role="button" aria-label="Soplar la vela">
+            <div class="candle-glow"></div>
+            <div class="flame-holder"><div class="flame"></div></div>
+            <div class="wick"></div><div class="candle"></div>
+            <div class="smoke"><i style="--dx:-14px"></i><i style="--dx:10px"></i><i style="--dx:-4px"></i></div>
+          </div>
+          <div class="shake-count">${'<i></i>'.repeat(3)}</div>
+          ${mic ? '<button class="mic-btn" type="button">o sopla de verdad al micro</button>' : ''}</div>`);
+        cleanup = initCandle(() => revealNow(day, d, true));
         break;
       }
       default: {
@@ -809,6 +850,186 @@
     // Android doesn't need permission, start straight away
     if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission !== 'function') listen();
     return () => removeEventListener('devicemotion', onMotion);
+  }
+
+  // Fortune cookie: three taps crack it open and the paper pops out
+  function initCookie(done) {
+    const cookie = $('.cookie', body);
+    const crack = $('.cookie-crack path', cookie);
+    const dots = [...body.querySelectorAll('.shake-count i')];
+    const LEN = crack.getTotalLength();
+    crack.style.strokeDasharray = LEN;
+    crack.style.strokeDashoffset = LEN;
+    let hits = 0, last = 0, finished = false;
+    cookie.addEventListener('click', (e) => {
+      const t = Date.now();
+      if (finished || t - last < 280) return;
+      last = t;
+      hits++;
+      dots.slice(0, hits).forEach((d) => d.classList.add('on'));
+      cookie.classList.remove('hit'); void cookie.offsetWidth; cookie.classList.add('hit');
+      vibrate(hits < dots.length ? 20 : [30, 30, 50]);
+      fx.sparkle(e.clientX || cookie.getBoundingClientRect().left + 80, e.clientY || cookie.getBoundingClientRect().top + 80, 5);
+      crack.style.strokeDashoffset = LEN * (1 - Math.min(1, hits / (dots.length - 1)));
+      if (hits >= dots.length) {
+        finished = true;
+        cookie.classList.add('broken');
+        setTimeout(done, 1500);
+      }
+    });
+    return () => {};
+  }
+
+  // Ribbon: drag the tail down until the bow comes undone
+  function initRibbon(done) {
+    const box = $('.bow-box', body);
+    const knob = $('.ribbon-knob', box);
+    const MAX = 120, NEED = 95;
+    let startY = null, pull = 0, finished = false;
+    const set = (v) => { pull = v; box.style.setProperty('--pull', v + 'px'); box.style.setProperty('--p', (v / NEED).toFixed(3)); };
+    knob.addEventListener('pointerdown', (e) => {
+      if (finished) return;
+      e.preventDefault();
+      startY = e.clientY - pull;
+      knob.setPointerCapture(e.pointerId);
+      box.classList.add('dragging');
+      vibrate(10);
+    });
+    knob.addEventListener('pointermove', (e) => {
+      if (startY == null || finished) return;
+      const v = Math.max(0, Math.min(MAX, e.clientY - startY));
+      if (Math.floor(v / 25) !== Math.floor(pull / 25)) vibrate(5);
+      set(v);
+      if (v >= NEED) {
+        finished = true;
+        startY = null;
+        box.classList.remove('dragging');
+        box.classList.add('untied');
+        vibrate([30, 40, 60]);
+        const r = box.getBoundingClientRect();
+        fx.sparkle(r.left + r.width / 2, r.top + 40, 14);
+        setTimeout(done, 1200);
+      }
+    });
+    const release = () => {
+      if (startY == null) return;
+      startY = null;
+      box.classList.remove('dragging');
+      set(0);
+    };
+    knob.addEventListener('pointerup', release);
+    knob.addEventListener('pointercancel', release);
+    lockTouch(knob);
+    // a little tug on the knob every few seconds as a hint
+    const hint = setInterval(() => { if (!finished && startY == null) { knob.classList.remove('tug'); void knob.offsetWidth; knob.classList.add('tug'); } }, 3200);
+    return () => clearInterval(hint);
+  }
+
+  // String of lights: tap every bulb, then they all twinkle
+  function initLights(done) {
+    const wrap = $('.lights', body);
+    const COLORS = ['#E7A39A', '#E9C77F', '#A9C9A4', '#A9C3E3', '#C9B2E0', '#F0B3C8', '#E9C77F'];
+    const W = 300, H = 150, N = COLORS.length;
+    const pts = COLORS.map((_, i) => {
+      const x = 22 + i * ((W - 44) / (N - 1));
+      return { x, y: 34 + Math.sin(i * 1.1 + .6) * 16 + (i % 2) * 8 };
+    });
+    let path = `M0 ${pts[0].y - 12} Q${pts[0].x / 2} ${pts[0].y + 6} ${pts[0].x} ${pts[0].y}`;
+    for (let i = 1; i < N; i++) {
+      const a = pts[i - 1], b = pts[i];
+      path += ` Q${(a.x + b.x) / 2} ${Math.max(a.y, b.y) + 22} ${b.x} ${b.y}`;
+    }
+    path += ` Q${(pts[N - 1].x + W) / 2} ${pts[N - 1].y + 6} ${W} ${pts[N - 1].y - 12}`;
+    wrap.innerHTML = `<svg class="lights-wire" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${path}"/></svg>` +
+      pts.map((p, i) => `<button class="bulb" type="button" aria-label="Bombilla ${i + 1}" style="left:${(p.x / W) * 100}%;top:${(p.y / H) * 100}%;--c:${COLORS[i]};--r:${((i % 3) - 1) * 9}deg;--i:${i}"><span></span></button>`).join('');
+    let lit = 0, finished = false;
+    wrap.addEventListener('click', (e) => {
+      const b = e.target.closest('.bulb');
+      if (!b || finished || b.classList.contains('on')) return;
+      b.classList.add('on');
+      lit++;
+      vibrate(12);
+      const r = b.getBoundingClientRect();
+      fx.sparkle(r.left + r.width / 2, r.top + r.height / 2 + 6, 4);
+      if (lit >= N) {
+        finished = true;
+        setTimeout(() => wrap.classList.add('all'), 250);
+        setTimeout(done, 1900);
+      }
+    });
+    return () => {};
+  }
+
+  // Candle: swipe across the flame (or really blow into the mic) three times
+  function initCandle(done) {
+    const wrap = $('.candle-wrap', body);
+    const dots = [...body.querySelectorAll('.shake-count i')];
+    const micBtn = $('.mic-btn', body);
+    let puffs = 0, last = 0, finished = false, start = null, puffed = false;
+    let stream = null, actx = null, raf = 0;
+
+    function puff() {
+      const t = Date.now();
+      if (finished || t - last < 300) return;
+      last = t;
+      puffs++;
+      dots.slice(0, puffs).forEach((d) => d.classList.add('on'));
+      wrap.style.setProperty('--f', Math.max(.25, 1 - puffs * .28).toFixed(2));
+      wrap.classList.remove('gust'); void wrap.offsetWidth; wrap.classList.add('gust');
+      vibrate(18);
+      if (puffs >= dots.length) {
+        finished = true;
+        wrap.classList.add('out');
+        vibrate([20, 60, 20]);
+        stopMic();
+        setTimeout(done, 1700);
+      }
+    }
+    wrap.addEventListener('pointerdown', (e) => { start = { x: e.clientX, y: e.clientY }; puffed = false; wrap.setPointerCapture(e.pointerId); });
+    wrap.addEventListener('pointermove', (e) => {
+      if (!start || puffed) return;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 40) { puffed = true; puff(); }
+    });
+    const end = () => { if (start && !puffed) puff(); start = null; };
+    wrap.addEventListener('pointerup', end);
+    wrap.addEventListener('pointercancel', () => { start = null; });
+    lockTouch(wrap);
+
+    function stopMic() {
+      cancelAnimationFrame(raf);
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      if (actx) actx.close().catch(() => {});
+      stream = actx = null;
+    }
+    if (micBtn) micBtn.addEventListener('click', async () => {
+      if (stream) return;
+      try {
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const an = actx.createAnalyser();
+        an.fftSize = 512;
+        actx.createMediaStreamSource(stream).connect(an);
+        const data = new Uint8Array(an.fftSize);
+        let loud = 0;
+        micBtn.textContent = 'Te escucho… sopla';
+        micBtn.classList.add('live');
+        const loop = () => {
+          an.getByteTimeDomainData(data);
+          let sum = 0;
+          for (const v of data) sum += ((v - 128) / 128) ** 2;
+          const rms = Math.sqrt(sum / data.length);
+          loud = rms > .16 ? loud + 1 : 0;
+          if (loud >= 4) { loud = 0; puff(); }
+          raf = requestAnimationFrame(loop);
+        };
+        loop();
+      } catch (_) {
+        stopMic();
+        micBtn.remove();
+        toast('Sin micro: sopla con el dedo');
+      }
+    });
+    return stopMic;
   }
 
   /* ---------- Status & countdown ---------- */
