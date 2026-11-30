@@ -43,6 +43,8 @@
     <circle cx="90" cy="22" r="3" fill="#C94F4F"/>
   </svg>`;
 
+  window.ADV_CAPI_SVG = CAPI_SVG;
+
   function initCapi() {
     const el = document.createElement('button');
     el.type = 'button';

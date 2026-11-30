@@ -160,7 +160,7 @@
     const ctx = cv.getContext('2d');
     const bg = $('#bg');
     let w, h, dpr, flakes = [], px = 0, tx = 0, ty = 0, py = 0;
-    let visible = true, gameOn = false, raf = 0, last = 0;
+    let visible = true, gameOn = false, sheetOn = false, raf = 0, last = 0;
     let shoot = null, nextShoot = 4 + Math.random() * 6, bubblesUntil = 0, lastBx = 0, lastBy = 0;
 
     // one soft flake sprite, drawn scaled: much cheaper than arcs every frame
@@ -241,7 +241,7 @@
       raf = requestAnimationFrame(frame);
     }
     function sync() {
-      const should = visible && !gameOn && !REDUCED;
+      const should = visible && !gameOn && !sheetOn && !REDUCED;
       if (should && !raf) { last = 0; raf = requestAnimationFrame(frame); }
       if (!should && raf) { cancelAnimationFrame(raf); raf = 0; }
     }
@@ -253,6 +253,7 @@
     }, { passive: true });
     document.addEventListener('visibilitychange', () => { visible = !document.hidden; sync(); });
     document.addEventListener('adv:game', (e) => { gameOn = e.detail; sync(); });
+    document.addEventListener('adv:sheet', (e) => { sheetOn = e.detail; sync(); });
     window.ADV_BUBBLES = (secs) => { bubblesUntil = performance.now() + secs * 1000; };
     resize();
     sync();
@@ -264,10 +265,11 @@
     const cv = $('#confetti');
     const ctx = cv.getContext('2d');
     const colors = ['#E2B3A8', '#AFC8AA', '#B0C6DF', '#E2CD99', '#C4B6DD', '#C8A26A', '#ffffff'];
-    let parts = [], raf = 0, last = 0;
+    let parts = [], raf = 0, last = 0, dpr = 1;
+    const MAX = 420;
 
     function size() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
@@ -287,20 +289,21 @@
       last = now;
       ctx.clearRect(0, 0, innerWidth, innerHeight);
       parts = parts.filter((p) => p.life > 0);
+      if (parts.length > MAX) parts.splice(0, parts.length - MAX);
       for (const p of parts) {
         if (p.spark) { p.vx *= Math.pow(.9, k); p.vy *= Math.pow(.9, k); }
         else { p.vy += .18 * k; p.vx *= Math.pow(.985, k); p.vy *= Math.pow(.985, k); }
         p.x += p.vx * k; p.y += p.vy * k; p.rot += p.vr * k; p.life -= k;
-        ctx.save();
         ctx.globalAlpha = Math.min(1, p.life / (p.spark ? 14 : 40));
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
+        const cos = Math.cos(p.rot), sin = Math.sin(p.rot);
+        ctx.setTransform(dpr * cos, dpr * sin, -dpr * sin, dpr * cos, dpr * p.x, dpr * p.y);
         ctx.fillStyle = p.c;
         if (p.spark) star(p.s * Math.min(1, p.life / 20));
         else if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.s / 2, 0, 6.283); ctx.fill(); }
         else ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2 * Math.abs(Math.cos(p.rot * 2)) + 1);
-        ctx.restore();
       }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.globalAlpha = 1;
       if (parts.length) raf = requestAnimationFrame(tick);
       else { raf = 0; last = 0; }
     }
@@ -480,11 +483,19 @@
   let currentDay = null;
   let cleanup = null;
 
+  // While a sheet is open the page behind it is dimmed: freeze the snow and the
+  // page's looping animations so the challenge gets the whole frame budget
+  function setSheetOpen(on) {
+    document.body.classList.toggle('sheet-open', on);
+    document.dispatchEvent(new CustomEvent('adv:sheet', { detail: on }));
+  }
+
   function showSheet(html) {
     body.innerHTML = html;
     sheet.hidden = false;
     $('.sheet-card', sheet).scrollTop = 0;
     document.body.style.overflow = 'hidden';
+    setSheetOpen(true);
     requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.add('show')));
   }
   window.ADV_SHOW = (html) => { currentDay = null; showSheet(`<div class="fade-in">${html}</div>`); };
@@ -497,6 +508,7 @@
     if (cleanup) { cleanup(); cleanup = null; }
     sheet.classList.remove('show');
     document.body.style.overflow = '';
+    setSheetOpen(false);
     const day = currentDay;
     currentDay = null;
     await wait(450);
@@ -520,7 +532,7 @@
   (() => {
     let startY = null, dy = 0, startT = 0;
     card.addEventListener('touchstart', (e) => {
-      if (card.scrollTop > 0 || e.target.closest('canvas, .hold-btn, .globe, .quiz-opts, .cookie, .bow-box, .lights, .candle-wrap')) return;
+      if (card.scrollTop > 0 || e.target.closest('canvas, .carta, .balloon-wrap, .capi-day, .hold-btn, .globe, .quiz-opts, .cookie, .bow-box, .lights, .candle-wrap, .flakes, .stars, .bento, .snowman, .sock-wrap, .clovers, .bubbles, .lock-wrap, .wheel-wrap')) return;
       startY = e.touches[0].clientY; dy = 0; startT = Date.now();
     }, { passive: true });
     card.addEventListener('touchmove', (e) => {
@@ -677,6 +689,142 @@
         cleanup = initCandle(() => revealNow(day, d, true));
         break;
       }
+      case 'copos': {
+        showSheet(`<div class="fade-in">${head('Atrapa los copos', 'Toca seis copos antes de que caigan')}
+          <div class="flakes"></div>
+          <div class="shake-count">${'<i></i>'.repeat(6)}</div></div>`);
+        cleanup = initFlakes(() => revealNow(day, d, true));
+        break;
+      }
+      case 'estrellas': {
+        showSheet(`<div class="fade-in">${head('Une las estrellas', 'Toca la que brilla, una detrás de otra')}
+          <div class="stars"></div></div>`);
+        cleanup = initStars(() => revealNow(day, d, true));
+        break;
+      }
+      case 'bento': {
+        showSheet(`<div class="fade-in">${head('Tu bento del día', 'Desliza la tapa hacia un lado')}
+          <div class="bento">
+            <div class="bento-box">
+              <div class="bento-cell big"><span class="onigiri"></span><span class="onigiri two"></span></div>
+              <div class="bento-cell"><span class="tamago"></span><span class="tamago"></span></div>
+              <div class="bento-cell"><span class="maki"></span><span class="maki"></span><span class="maki"></span></div>
+            </div>
+            <div class="bento-lid"><span class="bento-band"></span></div>
+          </div></div>`);
+        cleanup = initBento(() => revealNow(day, d, true));
+        break;
+      }
+      case 'muneco': {
+        showSheet(`<div class="fade-in">${head('Haz un muñeco de nieve', 'Toca la nieve para ir montándolo')}
+          <button class="snowman" type="button" aria-label="Montar el muñeco">
+            <span class="sm-ground"></span>
+            <span class="sm-ball b1"></span><span class="sm-ball b2"><i></i><i></i></span><span class="sm-ball b3"><i></i><i></i><b></b></span>
+            <span class="sm-scarf"></span><span class="sm-hat"></span>
+          </button>
+          <div class="shake-count">${'<i></i>'.repeat(4)}</div></div>`);
+        cleanup = initSnowman(() => revealNow(day, d, true));
+        break;
+      }
+      case 'sobre': {
+        showSheet(`<div class="fade-in">${head('Te ha llegado una carta', 'Rompe el sello con dos toques')}
+          <button class="carta" type="button" aria-label="Abrir la carta">
+            <span class="carta-back"></span><span class="carta-letter">para ti</span><span class="carta-front"></span>
+            <span class="carta-flap"></span><span class="carta-seal">${svg('corazon')}</span>
+          </button>
+          <div class="shake-count">${'<i></i>'.repeat(2)}</div></div>`);
+        const env = $('.carta', body);
+        cleanup = tapSteps(env, 2, (k) => {
+          env.classList.add('s' + k);
+          vibrate(k < 2 ? 20 : [20, 40, 40]);
+          const r = $('.carta-seal', env).getBoundingClientRect();
+          fx.sparkle(r.left + r.width / 2, r.top + r.height / 2, 6);
+        }, () => revealNow(day, d, true), 1600);
+        break;
+      }
+      case 'calcetin': {
+        showSheet(`<div class="fade-in">${head('El calcetín de Navidad', 'Balancéalo de lado a lado')}
+          <div class="sock-wrap"><span class="sock-nail"></span>
+            <div class="sock"><span class="sock-string"></span><span class="sock-gift">${svg('regalo')}</span>
+              <svg class="sock-svg" viewBox="0 0 100 140"><path d="M30 22h44v60c0 24-12 42-36 48-15 4-29-2-31-14s9-19 23-23V22z" fill="#D99A90"/><path d="M33 112c-6 2-10 6-9 11" stroke="#F2D4CC" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M42 56h22M42 70h22" stroke="#F2D4CC" stroke-width="5" stroke-linecap="round"/><rect x="24" y="8" width="56" height="22" rx="9" fill="#fff" stroke="#EADFD3" stroke-width="2"/></svg>
+            </div>
+          </div>
+          <div class="shake-count">${'<i></i>'.repeat(4)}</div></div>`);
+        cleanup = initSock(() => revealNow(day, d, true));
+        break;
+      }
+      case 'globo': {
+        showSheet(`<div class="fade-in">${head('Infla el globo', 'Toca hasta que explote')}
+          <button class="balloon-wrap" type="button" aria-label="Inflar el globo"><span class="balloon"></span><span class="balloon-string"></span></button>
+          <div class="shake-count">${'<i></i>'.repeat(7)}</div></div>`);
+        const wrap = $('.balloon-wrap', body);
+        const bal = $('.balloon', wrap);
+        cleanup = tapSteps(wrap, 7, (k) => {
+          wrap.style.setProperty('--s', (1 + k * .12).toFixed(2));
+          bal.classList.remove('puff'); void bal.offsetWidth; bal.classList.add('puff');
+          vibrate(10 + k * 4);
+          if (k === 7) {
+            const r = bal.getBoundingClientRect();
+            wrap.classList.add('popped');
+            vibrate([40, 30, 60]);
+            confetti(r.left + r.width / 2, r.top + r.height / 2, 90);
+          }
+        }, () => revealNow(day, d, true), 900, 220);
+        break;
+      }
+      case 'trebol': {
+        showSheet(`<div class="fade-in">${head('El trébol del duende', 'Solo uno tiene cuatro hojas')}
+          <div class="clovers"></div></div>`);
+        cleanup = initClovers(() => revealNow(day, d, true));
+        break;
+      }
+      case 'burbujas': {
+        showSheet(`<div class="fade-in">${head('Bajo el mar', 'Explota todas las burbujas')}
+          <div class="bubbles"></div></div>`);
+        cleanup = initBubbles(() => revealNow(day, d, true));
+        break;
+      }
+      case 'llave': {
+        showSheet(`<div class="fade-in">${head('Un candado cerrado', 'Arrastra la llave hasta la cerradura')}
+          <div class="lock-wrap">
+            <div class="padlock"><span class="shackle"></span><span class="lock-body"><i class="keyhole"></i></span></div>
+            <div class="key"><svg viewBox="0 0 40 96"><circle cx="20" cy="76" r="15" fill="none" stroke="#C8A26A" stroke-width="7"/><path d="M20 61V6M20 14h9M20 26h7" stroke="#C8A26A" stroke-width="7" stroke-linecap="round"/></svg></div>
+          </div></div>`);
+        cleanup = initKey(() => revealNow(day, d, true));
+        break;
+      }
+      case 'capi': {
+        showSheet(`<div class="fade-in">${head('Capi se ha dormido', 'Despiértala con unos toquecitos')}
+          <button class="capi-day sleeping" type="button" aria-label="Despertar a Capi">
+            <span class="capi-say">¡Ay! Me dormí guardándote esto</span>
+            <span class="zzz"><i>z</i><i>z</i><i>Z</i></span>
+            ${window.ADV_CAPI_SVG || ''}
+          </button>
+          <div class="shake-count">${'<i></i>'.repeat(3)}</div></div>`);
+        const capi = $('.capi-day', body);
+        cleanup = tapSteps(capi, 3, (k) => {
+          capi.classList.remove('nudge'); void capi.offsetWidth; capi.classList.add('nudge');
+          vibrate(15);
+          if (k === 3) {
+            capi.classList.remove('sleeping');
+            capi.classList.add('awake');
+            vibrate([20, 40, 40]);
+            const r = capi.getBoundingClientRect();
+            fx.sparkle(r.left + r.width / 2, r.top + r.height / 2, 12);
+          }
+        }, () => revealNow(day, d, true), 2000, 380);
+        break;
+      }
+      case 'ruleta': {
+        const IC = ['regalo', 'estrella', 'corazon', 'copo', 'taza', 'campana', 'luna', 'arbol'];
+        showSheet(`<div class="fade-in">${head('La ruleta de la suerte', 'Gírala, a ver qué te toca')}
+          <div class="wheel-wrap"><span class="wheel-pin"></span>
+            <div class="wheel">${IC.map((n, i) => `<span class="wheel-ic${i ? '' : ' win'}" style="--a:${i * 45}deg">${svg(n)}</span>`).join('')}</div>
+            <button class="wheel-btn" type="button">Girar</button>
+          </div></div>`);
+        cleanup = initWheel(() => revealNow(day, d, true));
+        break;
+      }
       default: {
         el.classList.add('opening');
         vibrate(25);
@@ -697,7 +845,7 @@
     const rect = cv.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     cv.width = rect.width * dpr; cv.height = rect.height * dpr;
-    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    const ctx = cv.getContext('2d');
     ctx.scale(dpr, dpr);
 
     // pastel foil with sparkles
@@ -722,15 +870,31 @@
     ctx.lineWidth = 46;
 
     let drawing = false, last = null, moves = 0, finished = false;
-    const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    let box = cv.getBoundingClientRect();
+    const pos = (e) => ({ x: e.clientX - box.left, y: e.clientY - box.top });
 
-    function cleared() {
-      const data = ctx.getImageData(0, 0, cv.width, cv.height).data;
-      let clear = 0, total = 0;
-      for (let i = 3; i < data.length; i += 4 * 40) { total++; if (data[i] < 20) clear++; }
-      return clear / total;
+    // which parts are scratched, tracked on a coarse grid (reading the canvas
+    // back with getImageData stalls the GPU on phones)
+    const COLS = 24, ROWS = Math.max(8, Math.round(COLS * rect.height / rect.width));
+    const cw = rect.width / COLS, chh = rect.height / ROWS, R = 23;
+    const hit = new Uint8Array(COLS * ROWS);
+    let hits = 0;
+    function mark(x, y) {
+      const c0 = Math.max(0, Math.floor((x - R) / cw)), c1 = Math.min(COLS - 1, Math.floor((x + R) / cw));
+      const r0 = Math.max(0, Math.floor((y - R) / chh)), r1 = Math.min(ROWS - 1, Math.floor((y + R) / chh));
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        const i = r * COLS + c;
+        if (hit[i]) continue;
+        const dx = (c + .5) * cw - x, dy = (r + .5) * chh - y;
+        if (dx * dx + dy * dy <= R * R) { hit[i] = 1; hits++; }
+      }
     }
-    function down(e) { drawing = true; last = pos(e); cv.setPointerCapture(e.pointerId); move(e); }
+    function markLine(a, b) {
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 8));
+      for (let i = 0; i <= n; i++) mark(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n);
+    }
+    const cleared = () => hits / hit.length;
+    function down(e) { box = cv.getBoundingClientRect(); drawing = true; last = pos(e); cv.setPointerCapture(e.pointerId); move(e); }
     function move(e) {
       if (!drawing || finished) return;
       const p = pos(e);
@@ -738,15 +902,14 @@
       ctx.moveTo(last.x, last.y);
       ctx.lineTo(p.x + .01, p.y);
       ctx.stroke();
+      markLine(last, p);
       last = p;
       if (moves % 3 === 0) fx.sparkle(e.clientX, e.clientY, 2);
-      if (++moves % 12 === 0) {
-        vibrate(4);
-        if (cleared() > .5) {
-          finished = true;
-          cv.classList.add('gone');
-          done();
-        }
+      if (++moves % 12 === 0) vibrate(4);
+      if (cleared() > .5) {
+        finished = true;
+        cv.classList.add('gone');
+        done();
       }
     }
     function up() { drawing = false; }
@@ -957,6 +1120,384 @@
         setTimeout(done, 1900);
       }
     });
+    return () => {};
+  }
+
+  // Catch the snowflakes: tap six of them while they fall
+  function initFlakes(done) {
+    const area = $('.flakes', body);
+    const dots = [...body.querySelectorAll('.shake-count i')];
+    let caught = 0, finished = false;
+    function spawn() {
+      if (finished) return;
+      const f = document.createElement('button');
+      f.type = 'button';
+      f.className = 'flake';
+      f.setAttribute('aria-label', 'Copo');
+      f.innerHTML = svg('copo');
+      f.style.cssText = `left:${8 + Math.random() * 78}%;--t:${3.2 + Math.random() * 1.8}s;--sw:${(Math.random() - .5) * 60}px;--rot:${(Math.random() - .5) * 360}deg`;
+      f.addEventListener('animationend', (e) => { if (e.animationName === 'flakeFall') f.remove(); });
+      area.appendChild(f);
+    }
+    area.addEventListener('pointerdown', (e) => {
+      const f = e.target.closest('.flake');
+      if (!f || finished || f.classList.contains('caught')) return;
+      const r = f.getBoundingClientRect();
+      const box = area.getBoundingClientRect();
+      // freeze it where it was caught, then pop
+      f.style.top = (r.top - box.top) + 'px';
+      f.style.left = (r.left - box.left) + 'px';
+      f.classList.add('caught');
+      setTimeout(() => f.remove(), 450);
+      caught++;
+      dots.slice(0, caught).forEach((d) => d.classList.add('on'));
+      vibrate(14);
+      fx.sparkle(r.left + r.width / 2, r.top + r.height / 2, 6);
+      if (caught >= dots.length) {
+        finished = true;
+        area.classList.add('done');
+        setTimeout(done, 900);
+      }
+    });
+    lockTouch(area);
+    spawn(); setTimeout(spawn, 350);
+    const iv = setInterval(spawn, 650);
+    return () => clearInterval(iv);
+  }
+
+  // Connect the stars in order; they draw a heart
+  function initStars(done) {
+    const wrap = $('.stars', body);
+    const P = [[150, 92], [112, 52], [62, 66], [48, 118], [92, 172], [150, 214], [208, 172], [252, 118], [238, 66], [188, 52]];
+    const W = 300, H = 250;
+    const STAR = 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6l-5.4 2.9 1.2-6-4.5-4.2 6.1-.7z';
+    wrap.innerHTML = `<svg class="stars-lines" viewBox="0 0 ${W} ${H}"><path class="stars-fill" d="M${P.map((p) => p.join(' ')).join('L')}Z"/></svg>` +
+      P.map((p, i) => `<button class="star" type="button" aria-label="Estrella ${i + 1}" style="left:${(p[0] / W) * 100}%;top:${(p[1] / H) * 100}%"><svg viewBox="0 0 24 24"><path d="${STAR}"/></svg></button>`).join('');
+    const lines = $('.stars-lines', wrap);
+    const stars = [...wrap.querySelectorAll('.star')];
+    let next = 0, finished = false;
+    stars[0].classList.add('next');
+    function line(a, b) {
+      const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      l.setAttribute('x1', a[0]); l.setAttribute('y1', a[1]); l.setAttribute('x2', b[0]); l.setAttribute('y2', b[1]);
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      l.style.strokeDasharray = len; l.style.strokeDashoffset = len;
+      lines.appendChild(l);
+      requestAnimationFrame(() => requestAnimationFrame(() => { l.style.strokeDashoffset = 0; }));
+    }
+    wrap.addEventListener('pointerdown', (e) => {
+      const s = e.target.closest('.star');
+      if (!s || finished) return;
+      const i = stars.indexOf(s);
+      if (i !== next) {
+        if (i > next) { stars[next].classList.remove('nudge'); void stars[next].offsetWidth; stars[next].classList.add('nudge'); vibrate([10, 30, 10]); }
+        return;
+      }
+      s.classList.remove('next');
+      s.classList.add('lit');
+      vibrate(12);
+      const r = s.getBoundingClientRect();
+      fx.sparkle(r.left + r.width / 2, r.top + r.height / 2, 4);
+      if (i > 0) line(P[i - 1], P[i]);
+      next++;
+      if (next < P.length) stars[next].classList.add('next');
+      else {
+        finished = true;
+        setTimeout(() => line(P[P.length - 1], P[0]), 150);
+        setTimeout(() => wrap.classList.add('done'), 600);
+        setTimeout(done, 1800);
+      }
+    });
+    lockTouch(wrap);
+    return () => {};
+  }
+
+  // Bento: slide the lid off sideways
+  function initBento(done) {
+    const bento = $('.bento', body);
+    const lid = $('.bento-lid', bento);
+    const NEED = 110;
+    let startX = null, dx = 0, finished = false;
+    lid.addEventListener('pointerdown', (e) => {
+      if (finished) return;
+      e.preventDefault();
+      startX = e.clientX - dx;
+      lid.setPointerCapture(e.pointerId);
+      bento.classList.add('dragging');
+      vibrate(10);
+    });
+    lid.addEventListener('pointermove', (e) => {
+      if (startX == null || finished) return;
+      dx = Math.max(-150, Math.min(150, e.clientX - startX));
+      lid.style.setProperty('--dx', dx + 'px');
+      if (Math.abs(dx) >= NEED) {
+        finished = true;
+        startX = null;
+        bento.classList.remove('dragging');
+        bento.classList.add('open', dx < 0 ? 'left' : 'right');
+        vibrate([20, 40, 40]);
+        const r = bento.getBoundingClientRect();
+        fx.sparkle(r.left + r.width / 2, r.top + r.height / 2, 12);
+        setTimeout(done, 1500);
+      }
+    });
+    const release = () => {
+      if (startX == null) return;
+      startX = null;
+      dx = 0;
+      bento.classList.remove('dragging');
+      lid.style.setProperty('--dx', '0px');
+    };
+    lid.addEventListener('pointerup', release);
+    lid.addEventListener('pointercancel', release);
+    lockTouch(lid);
+    const hint = setInterval(() => { if (!finished && startX == null) { lid.classList.remove('tug'); void lid.offsetWidth; lid.classList.add('tug'); } }, 3000);
+    return () => clearInterval(hint);
+  }
+
+  // Snowman: each tap stacks a ball, the last one adds the hat and scarf
+  function initSnowman(done) {
+    const sm = $('.snowman', body);
+    const dots = [...body.querySelectorAll('.shake-count i')];
+    let step = 0, last = 0, finished = false;
+    sm.addEventListener('click', () => {
+      const t = Date.now();
+      if (finished || t - last < 350) return;
+      last = t;
+      step++;
+      sm.classList.add('s' + step);
+      dots.slice(0, step).forEach((d) => d.classList.add('on'));
+      vibrate(step < dots.length ? 18 : [20, 40, 40]);
+      const r = sm.getBoundingClientRect();
+      fx.sparkle(r.left + r.width / 2, r.top + r.height - 40 - step * 30, 5);
+      if (step >= dots.length) {
+        finished = true;
+        setTimeout(done, 1500);
+      }
+    });
+    return () => {};
+  }
+
+  // Generic "tap N times" challenge with progress dots
+  function tapSteps(target, n, step, done, delay = 1300, gap = 280) {
+    const dots = [...body.querySelectorAll('.shake-count i')];
+    let k = 0, last = 0, finished = false;
+    target.addEventListener('click', (e) => {
+      const t = Date.now();
+      if (finished || t - last < gap) return;
+      last = t;
+      k++;
+      dots.slice(0, k).forEach((d) => d.classList.add('on'));
+      step(k, e);
+      if (k >= n) { finished = true; setTimeout(done, delay); }
+    });
+    return () => {};
+  }
+
+  // Stocking: swing it left and right (or tap it) until the gift jumps out
+  function initSock(done) {
+    const wrap = $('.sock-wrap', body);
+    const sock = $('.sock', wrap);
+    const dots = [...body.querySelectorAll('.shake-count i')];
+    let start = null, side = 0, swings = 0, moved = false, finished = false;
+    const setA = (a) => sock.style.setProperty('--a', a + 'deg');
+    function count() {
+      swings++;
+      dots.slice(0, swings).forEach((d) => d.classList.add('on'));
+      vibrate(16);
+      if (swings >= dots.length) {
+        finished = true;
+        start = null;
+        wrap.classList.remove('dragging');
+        setA(0);
+        wrap.classList.add('done');
+        vibrate([20, 40, 40]);
+        const r = $('.sock-gift', wrap).getBoundingClientRect();
+        setTimeout(() => fx.sparkle(r.left + r.width / 2, r.top - 40, 12), 400);
+        setTimeout(done, 1500);
+      }
+    }
+    wrap.addEventListener('pointerdown', (e) => {
+      if (finished) return;
+      start = e.clientX; moved = false;
+      wrap.setPointerCapture(e.pointerId);
+      wrap.classList.add('dragging');
+    });
+    wrap.addEventListener('pointermove', (e) => {
+      if (start == null || finished) return;
+      const dx = e.clientX - start;
+      if (Math.abs(dx) > 8) moved = true;
+      setA(Math.max(-32, Math.min(32, -dx / 3)));
+      const s = dx > 35 ? 1 : dx < -35 ? -1 : 0;
+      if (s && s !== side) { if (side) count(); side = s; }
+    });
+    const end = () => {
+      if (start == null) return;
+      start = null;
+      wrap.classList.remove('dragging');
+      setA(0);
+      if (!moved && !finished) { sock.classList.remove('swing'); void sock.offsetWidth; sock.classList.add('swing'); count(); }
+    };
+    wrap.addEventListener('pointerup', end);
+    wrap.addEventListener('pointercancel', end);
+    lockTouch(wrap);
+    return () => {};
+  }
+
+  // Find the four-leaf clover among the three-leaf ones; gold coins burst out
+  function initClovers(done) {
+    const wrap = $('.clovers', body);
+    const leaf = (n) => {
+      const r = n === 4 ? 3.3 : 3.6;
+      const angles = n === 4 ? [45, 135, 225, 315] : [-90, 30, 150];
+      return `<svg viewBox="0 0 24 24"><path d="M12 12c.5 4 2 6.5 4 9" stroke="#7E9A78" stroke-width="1.6" fill="none" stroke-linecap="round"/>${angles.map((a) => {
+        const x = 12 + Math.cos(a * Math.PI / 180) * 3.6, y = 11 + Math.sin(a * Math.PI / 180) * 3.6;
+        return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${r}"/>`;
+      }).join('')}</svg>`;
+    };
+    const lucky = Math.floor(Math.random() * 9);
+    wrap.innerHTML = Array.from({ length: 9 }, (_, i) =>
+      `<button class="clover${i === lucky ? ' lucky' : ''}" type="button" aria-label="Trébol" style="--r:${Math.round((Math.random() - .5) * 70)}deg">${leaf(i === lucky ? 4 : 3)}</button>`).join('');
+    let finished = false, misses = 0;
+    wrap.addEventListener('click', (e) => {
+      const c = e.target.closest('.clover');
+      if (!c || finished) return;
+      if (!c.classList.contains('lucky')) {
+        c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope');
+        vibrate([15, 30, 15]);
+        toast(++misses > 2 ? 'Cuenta las hojas con calma' : 'Ese tiene tres hojas');
+        return;
+      }
+      finished = true;
+      c.classList.add('found');
+      wrap.classList.add('done');
+      vibrate([20, 40, 60]);
+      const r = c.getBoundingClientRect();
+      for (let i = 0; i < 10; i++) {
+        const coin = document.createElement('span');
+        coin.className = 'coin';
+        const a = (i / 10) * Math.PI * 2;
+        coin.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;--x:${Math.cos(a) * (70 + Math.random() * 40)}px;--y:${Math.sin(a) * (60 + Math.random() * 30) - 40}px;--d:${i * 30}ms`;
+        document.body.appendChild(coin);
+        setTimeout(() => coin.remove(), 1400);
+      }
+      fx.sparkle(r.left + r.width / 2, r.top + r.height / 2, 10);
+      setTimeout(done, 1500);
+    });
+    return () => {};
+  }
+
+  // Under the sea: pop every bubble
+  function initBubbles(done) {
+    const wrap = $('.bubbles', body);
+    const N = 8;
+    const cells = Array.from({ length: 12 }, (_, i) => i).sort(() => Math.random() - .5).slice(0, N);
+    wrap.innerHTML = cells.map((c) => {
+      const col = c % 3, row = Math.floor(c / 3);
+      const s = 44 + Math.random() * 22;
+      return `<button class="bubble" type="button" aria-label="Burbuja" style="left:${6 + col * 30 + Math.random() * 10}%;top:${5 + row * 20 + Math.random() * 6}%;--s:${s}px;--t:${2.4 + Math.random() * 1.6}s;--dl:${-Math.random() * 2}s"></button>`;
+    }).join('') + '<span class="shell"></span>';
+    let popped = 0, finished = false;
+    wrap.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('.bubble');
+      if (!b || finished || b.classList.contains('pop')) return;
+      b.classList.add('pop');
+      popped++;
+      vibrate(10);
+      const r = b.getBoundingClientRect();
+      fx.sparkle(r.left + r.width / 2, r.top + r.height / 2, 5);
+      setTimeout(() => b.remove(), 350);
+      if (popped >= N) {
+        finished = true;
+        wrap.classList.add('done');
+        setTimeout(done, 1500);
+      }
+    });
+    lockTouch(wrap);
+    return () => {};
+  }
+
+  // Padlock: drag the key into the keyhole, it turns and the lock opens
+  function initKey(done) {
+    const wrap = $('.lock-wrap', body);
+    const key = $('.key', wrap);
+    const hole = $('.keyhole', wrap);
+    let start = null, pos = { x: 0, y: 0 }, finished = false;
+    key.addEventListener('pointerdown', (e) => {
+      if (finished) return;
+      e.preventDefault();
+      start = { x: e.clientX - pos.x, y: e.clientY - pos.y };
+      key.setPointerCapture(e.pointerId);
+      wrap.classList.add('dragging');
+      vibrate(10);
+    });
+    key.addEventListener('pointermove', (e) => {
+      if (!start || finished) return;
+      pos = { x: e.clientX - start.x, y: e.clientY - start.y };
+      key.style.setProperty('--kx', pos.x + 'px');
+      key.style.setProperty('--ky', pos.y + 'px');
+      const k = key.getBoundingClientRect(), h = hole.getBoundingClientRect();
+      const tipX = k.left + k.width / 2, tipY = k.top + 6;
+      const hx = h.left + h.width / 2, hy = h.top + h.height / 2;
+      if (Math.hypot(tipX - hx, tipY - hy) < 34) {
+        finished = true;
+        start = null;
+        wrap.classList.remove('dragging');
+        pos = { x: pos.x + hx - tipX, y: pos.y + hy - tipY - 8 };
+        key.style.setProperty('--kx', pos.x + 'px');
+        key.style.setProperty('--ky', pos.y + 'px');
+        vibrate(25);
+        setTimeout(() => { key.classList.add('turn'); vibrate(20); }, 250);
+        setTimeout(() => {
+          wrap.classList.add('open');
+          vibrate([20, 40, 60]);
+          const r = wrap.getBoundingClientRect();
+          fx.sparkle(r.left + r.width / 2, r.top + 40, 12);
+        }, 850);
+        setTimeout(done, 1900);
+      }
+    });
+    const release = () => {
+      if (!start) return;
+      start = null;
+      wrap.classList.remove('dragging');
+      pos = { x: 0, y: 0 };
+      key.style.setProperty('--kx', '0px');
+      key.style.setProperty('--ky', '0px');
+    };
+    key.addEventListener('pointerup', release);
+    key.addEventListener('pointercancel', release);
+    lockTouch(key);
+    return () => {};
+  }
+
+  // Wheel of fortune: always lands on the gift
+  function initWheel(done) {
+    const wrap = $('.wheel-wrap', body);
+    const wheel = $('.wheel', wrap);
+    const btn = $('.wheel-btn', wrap);
+    let spun = false;
+    function spin() {
+      if (spun) return;
+      spun = true;
+      btn.disabled = true;
+      vibrate(20);
+      const turns = 5 + Math.floor(Math.random() * 2);
+      wheel.style.transform = `rotate(${turns * 360 + (Math.random() - .5) * 26}deg)`;
+      // ticks while it slows down
+      let n = 0;
+      const tick = () => { if (n++ < 18) { vibrate(6); setTimeout(tick, 60 + n * n * 3.2); } };
+      tick();
+      setTimeout(() => {
+        wrap.classList.add('won');
+        vibrate([20, 40, 60]);
+        const r = $('.wheel-ic.win', wheel).getBoundingClientRect();
+        fx.sparkle(r.left + r.width / 2, r.top + r.height / 2, 14);
+      }, 4100);
+      setTimeout(done, 5200);
+    }
+    btn.addEventListener('click', spin);
+    wheel.addEventListener('click', spin);
     return () => {};
   }
 
