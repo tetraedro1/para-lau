@@ -77,12 +77,21 @@
 
   const KEY = 'adv-arcade';
   function loadState() {
-    try { return Object.assign({ records: {}, superados: [], ultimo: null, final: false }, JSON.parse(localStorage.getItem(KEY)) || {}); }
-    catch (_) { return { records: {}, superados: [], ultimo: null, final: false }; }
+    const base = () => ({ records: {}, superados: [], ultimo: null, final: false, fallos: {} });
+    try { return Object.assign(base(), JSON.parse(localStorage.getItem(KEY)) || {}); }
+    catch (_) { return base(); }
   }
   let state = loadState();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} };
-  const metaOf = (id) => (CFG.metas && CFG.metas[id] != null ? CFG.metas[id] : BY_ID[id].meta);
+  const baseMeta = (id) => (CFG.metas && CFG.metas[id] != null ? CFG.metas[id] : BY_ID[id].meta);
+  // Adaptive target: every failed attempt lowers it 5%, never below 60% of the original,
+  // so a game that resists eventually gives in but beating it still takes some effort
+  const BAJA = .95, SUELO = .6;
+  const metaFor = (id, fallos) => {
+    const b = baseMeta(id);
+    return Math.max(Math.ceil(b * SUELO), Math.round(b * Math.pow(BAJA, fallos)));
+  };
+  const metaOf = (id) => metaFor(id, (state.fallos && state.fallos[id]) || 0);
 
   /* ---------- Shared drawing helpers & sprites ---------- */
 
@@ -302,6 +311,12 @@
     if (record || state.records[id] == null) state.records[id] = score;
     const beatenNow = score >= meta && !state.superados.includes(id);
     if (beatenNow) state.superados.push(id);
+    // a miss on a game not yet beaten makes the next attempt a little easier
+    let nextMeta = meta;
+    if (score < meta && !state.superados.includes(id)) {
+      state.fallos[id] = (state.fallos[id] || 0) + 1;
+      nextMeta = metaOf(id);
+    }
     const allNow = state.superados.length >= LISTA.length && !state.final;
     if (allNow) state.final = true;
     save();
@@ -314,7 +329,7 @@
       <p class="g-end-score">${score}</p>
       <p class="g-end-sub">objetivo ${meta} · récord ${Math.max(prev, score)}</p>
       ${won && premio ? premioHTML(premio) : ''}
-      ${!won ? `<p class="g-end-hint">Te faltan ${meta - score} para superarlo</p>` : ''}
+      ${!won ? `<p class="g-end-hint">Te faltan ${meta - score} para superarlo${nextMeta < meta ? `<br>Para el próximo intento te lo bajo a <b>${nextMeta}</b>` : ''}</p>` : ''}
       ${allNow && CFG.premioFinal ? `<div class="g-final"><p class="g-end-label">Has superado los ${LISTA.length} juegos</p><p class="g-prize">${esc(CFG.premioFinal)}</p></div>` : ''}
       <div class="g-end-btns"><button class="btn" type="button" data-g="again">Otra vez</button><button class="btn ghost" type="button" data-g="exit">Volver</button></div>
     </div>`;
