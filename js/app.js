@@ -122,11 +122,16 @@
       const t0 = Date.now();
       const res = await fetch(location.pathname + '?t=' + t0, { method: 'HEAD', cache: 'no-store' });
       const t1 = Date.now();
-      const d = res.headers.get('date');
-      if (d) offset = new Date(d).getTime() + 500 - (t0 + t1) / 2;
+      const ms = Date.parse(res.headers.get('date') || '');
+      // a missing or odd header must never break the calendar: keep the phone's clock then
+      if (Number.isFinite(ms) && t1 - t0 < 15000) offset = ms + 500 - (t0 + t1) / 2;
     } catch (_) {}
+    if (!Number.isFinite(offset)) offset = 0;
   }
-  const now = () => new Date(Date.now() + offset);
+  const now = () => {
+    const t = Date.now() + offset;
+    return new Date(Number.isFinite(t) ? t : Date.now());
+  };
   const fmt = new Intl.DateTimeFormat('en-GB', {
     timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric',
     hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23',
@@ -364,7 +369,7 @@
   function buildGrid() {
     grid.innerHTML = ORDER.map((day, i) => {
       const [c, c2] = PALETTE[(day * 5 + i) % PALETTE.length];
-      return `<button class="door intro ${SHAPES[day] || ''}" data-day="${day}" style="--c:${c};--c2:${c2};--i:${i}" aria-label="Día ${day}">
+      return `<button class="door intro locked ${SHAPES[day] || ''}" data-day="${day}" style="--c:${c};--c2:${c2};--i:${i}" aria-label="Día ${day}">
         <span class="door-inside"></span>
         <span class="door-front">
           <span class="num">${day}</span>
