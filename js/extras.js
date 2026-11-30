@@ -142,8 +142,6 @@
   function updatePuzzleText() {
     const n = DIAS.filter((d) => A.isOpened(d)).length;
     const done = n >= DIAS.length;
-    $('#hub-puzle').textContent = done ? 'Completo' : `${n} de ${DIAS.length} piezas`;
-    $('.hub-btn[data-panel="puzle"]').classList.toggle('has-new', pending.size > 0);
     $('#puzle-sub').textContent = done ? 'Completo' : `${n} de ${DIAS.length} piezas`;
     $('#puzle').classList.toggle('complete', done && !pending.size);
     $('#puzle-text').textContent = done && !pending.size ? ((C.puzle && C.puzle.texto) || '') : '';
@@ -172,7 +170,6 @@
         save(key('puzle'), [...seen]);
         if (i === list.length - 1) {
           flipping = false;
-          $('.hub-btn[data-panel="puzle"]').classList.remove('has-new');
           const wasDone = $('#puzle').classList.contains('complete');
           updatePuzzleText();
           if (!wasDone && $('#puzle').classList.contains('complete')) {
@@ -183,41 +180,9 @@
     });
   }
 
-  /* ---------- Full-screen panels (puzzle, arcade) ---------- */
-
-  let openPanel = null;
-  function juegosText() {
-    const st = load('adv-arcade', {});
-    const n = (st.superados || []).length;
-    const total = (window.ADV_ARCADE && window.ADV_ARCADE.list.length) || 20;
-    $('#hub-juegos').textContent = n ? `${n} de ${total} superados` : `${total} minijuegos`;
-  }
-  function showPanel(id) {
-    const el = $('#panel-' + id);
-    if (!el || openPanel) return;
-    openPanel = el;
-    el.hidden = false;
-    $('.panel-scroll', el).scrollTop = 0;
-    document.body.style.overflow = 'hidden';
-    // the page behind is covered: the snow can rest
-    document.dispatchEvent(new CustomEvent('adv:sheet', { detail: true }));
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
-    if (id === 'puzle') setTimeout(flipPending, 650);
-  }
-  function hidePanel() {
-    const el = openPanel;
-    if (!el) return;
-    openPanel = null;
-    el.classList.remove('show');
-    document.body.style.overflow = '';
-    document.dispatchEvent(new CustomEvent('adv:sheet', { detail: false }));
-    setTimeout(() => { if (openPanel !== el) el.hidden = true; }, 420);
-    juegosText();
-  }
-
   /* ---------- Wiring ---------- */
 
-  function refreshAll() { renderWalletBtn(); renderPuzzle(); juegosText(); }
+  function refreshAll() { renderWalletBtn(); renderPuzzle(); }
 
   document.addEventListener('adv:ready', () => {
     A = window.ADV_API;
@@ -229,13 +194,7 @@
     if ('IntersectionObserver' in window) {
       new IntersectionObserver((en) => { if (en[0].isIntersecting) setTimeout(flipPending, 250); }, { threshold: .35 }).observe($('#puzle-card'));
     }
-    $('#panel-puzle .panel-scroll').addEventListener('scroll', () => { if (pending.size) flipPending(); }, { passive: true });
-    document.querySelectorAll('.hub-btn').forEach((b) => b.addEventListener('click', () => showPanel(b.dataset.panel)));
-    document.querySelectorAll('[data-close-panel]').forEach((b) => b.addEventListener('click', hidePanel));
-    addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && openPanel && $('#sheet').hidden && $('#game').hidden) hidePanel();
-    });
-    document.addEventListener('adv:game', (e) => { if (!e.detail) juegosText(); });
+    addEventListener('scroll', () => { if (pending.size) flipPending(); }, { passive: true });
   });
   document.addEventListener('adv:opened', (e) => {
     if (!A) return;
