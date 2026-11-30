@@ -1690,6 +1690,7 @@
 
   function initPreviewBar() {
     if (!PREVIEW) return;
+    document.body.classList.add('preview');
     const bar = document.createElement('div');
     bar.className = 'preview-bar';
     bar.innerHTML = `Modo prueba <button type="button" data-a="reset">Reiniciar</button><button type="button" data-a="intro">Ver sobre</button>`;

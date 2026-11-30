@@ -49,13 +49,16 @@
   </header>
   <section class="grid" id="grid" aria-label="Puertas del calendario"></section>
 
-  <section class="puzle-card on-scroll" id="puzle-card" hidden>
-    <p class="eyebrow">Nuestro puzle</p>
-    <h2 class="game-title">Una pieza por cada puerta</h2>
-    <p class="game-desc" id="puzle-sub"></p>
-    <div class="puzle" id="puzle"></div>
-    <p class="puzle-text" id="puzle-text"></p>
-  </section>
+  <nav class="hub on-scroll" aria-label="Apartados">
+    <button class="hub-btn" type="button" data-panel="puzle">
+      <span class="hub-ic hub-puzle"><i></i><i></i><i></i><i></i></span>
+      <b>Nuestro puzle</b><span id="hub-puzle">0 de 24 piezas</span>
+    </button>
+    <button class="hub-btn" type="button" data-panel="juegos">
+      <span class="hub-ic hub-juegos"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 10.5v4M6 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="17.5" cy="13.8" r="1"/></svg></span>
+      <b>Recreativos</b><span id="hub-juegos">20 minijuegos</span>
+    </button>
+  </nav>
 
   <button class="wallet-btn on-scroll" id="wallet-btn" type="button" hidden>
     <span class="wallet-ic"><svg viewBox="0 0 24 24"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM15 7v2M15 11v2M15 15v2"/></svg></span>
@@ -63,7 +66,27 @@
     <svg class="wallet-arrow" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
   </button>
 
-  <section class="game-card on-scroll" id="game-card">
+
+
+  <footer class="foot on-scroll"><span id="firma"></span></footer>
+</main>
+
+<div class="panel" id="panel-puzle" hidden>
+  <div class="panel-scroll">
+    <button class="panel-back" type="button" data-close-panel aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>Volver</button>
+  <section class="puzle-card" id="puzle-card">
+    <p class="eyebrow">Nuestro puzle</p>
+    <h2 class="game-title">Una pieza por cada puerta</h2>
+    <p class="game-desc" id="puzle-sub"></p>
+    <div class="puzle" id="puzle"></div>
+    <p class="puzle-text" id="puzle-text"></p>
+  </section>
+  </div>
+</div>
+<div class="panel" id="panel-juegos" hidden>
+  <div class="panel-scroll">
+    <button class="panel-back" type="button" data-close-panel aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>Volver</button>
+  <section class="game-card" id="game-card">
     <div class="game-art" aria-hidden="true">
       <span class="fall f1"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6l-5.4 2.9 1.2-6-4.5-4.2 6.1-.7z"/></svg></span>
       <span class="fall f2"><svg viewBox="0 0 24 24"><path d="M4.5 11h15v9h-15zM3 7.5h18V11H3zM12 7.5V20M12 7.5C10.5 4.5 7 4 7 6s3 1.5 5 1.5zM12 7.5c1.5-3 5-3.5 5-1.5s-3 1.5-5 1.5z"/></svg></span>
@@ -83,9 +106,8 @@
       <div class="arc-medals" id="arc-medals"></div>
     </div>
   </section>
-
-  <footer class="foot on-scroll"><span id="firma"></span></footer>
-</main>
+  </div>
+</div>
 
 <div id="game" class="game" hidden>
   <canvas id="game-cv"></canvas>
