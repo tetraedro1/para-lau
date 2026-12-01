@@ -21,6 +21,30 @@
     'La puerta de mañana no se puede abrir. Lo he intentado.',
     'Me han dejado aquí para cuidarte hasta Navidad.',
     'Si te aburres, abajo hay recreativos.',
+    'Hoy puedes con todo. Y si no, mañana también.',
+    'Paso a paso, como las capibaras. Despacito pero sin parar.',
+    'Eres más fuerte de lo que crees. Lo sé porque te observo.',
+    'Respira hondo. Lo estás haciendo genial.',
+    'Un mal día no es una mala vida. Mañana hay otra puerta.',
+    'Si nadie te lo ha dicho hoy: estoy muy orgullosa de ti.',
+    'Bebe agua, come algo rico y sigue brillando.',
+    'Tu sonrisa arregla días enteros. Úsala.',
+    'No hace falta hacerlo perfecto. Hace falta hacerlo.',
+    'Las cosas bonitas tardan un poquito. Como la Navidad.',
+    'Hoy toca ser amable contigo misma.',
+    'Lo difícil también se acaba. Y después viene lo bueno.',
+    'Cree en ti como yo creo en las mandarinas.',
+    'Descansar también es avanzar.',
+    'Vas mejor de lo que piensas. Palabra de capibara.',
+    'Un paso pequeño sigue siendo un paso.',
+    'Brilla, que para eso estamos en diciembre.',
+    'Eres la persona favorita de alguien. Te lo digo yo.',
+    'Hoy es un buen día para estar orgullosa de lo que has hecho.',
+    'Si te cansas, te sientas un ratito conmigo y seguimos.',
+    'Tienes un superpoder: hacer bonito todo lo que tocas.',
+    'Lo que hoy pesa, mañana pesará menos. Te lo prometo.',
+    'Calma, chocolate caliente y a por todas.',
+    'Que nada te quite la ilusión. Quedan muchas puertas.',
   ];
 
   const CAPI_SVG = `<svg viewBox="0 0 120 104" aria-hidden="true">
@@ -94,6 +118,36 @@
     document.addEventListener('adv:game', (e) => { if (e.detail) hide(); });
   }
 
+  // now and then Capi crosses the background on a sled
+  function initSled() {
+    const SLED = `<svg viewBox="0 0 170 110" aria-hidden="true">
+      <path d="M2 84q-10 0-6 -6" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".8"/>
+      <circle cx="-6" cy="96" r="5" fill="#fff" opacity=".7"/><circle cx="-18" cy="90" r="3.5" fill="#fff" opacity=".5"/>
+      <svg x="38" y="2" width="96" height="84" viewBox="0 0 120 104">${CAPI_SVG.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>
+      <path d="M44 62q-30 6-34 26" stroke="#E26D6D" stroke-width="7" stroke-linecap="round" fill="none"/>
+      <path d="M20 66h126q14 0 14 -14v-4h-8v4q0 6-6 6H28z" fill="#C94F4F"/>
+      <rect x="22" y="58" width="128" height="22" rx="10" fill="#E26D6D"/>
+      <path d="M34 64h104" stroke="#F2C4C4" stroke-width="3" stroke-linecap="round"/>
+      <path d="M36 80v10M136 80v10" stroke="#8C6A4A" stroke-width="4" stroke-linecap="round"/>
+      <path d="M14 94h132q14 0 18 -12" stroke="#8C6A4A" stroke-width="5" stroke-linecap="round" fill="none"/>
+    </svg>`;
+    const busy = () => document.hidden || document.body.classList.contains('sheet-open') || document.body.style.overflow === 'hidden';
+    function ride() {
+      if (busy()) return;
+      const s = document.createElement('div');
+      s.className = 'sled-ride' + (Math.random() < .5 ? ' rtl' : '');
+      s.style.top = (10 + Math.random() * 45) + 'vh';
+      s.style.setProperty('--dur', (9 + Math.random() * 4) + 's');
+      s.innerHTML = `<div class="sled-bob">${SLED}</div>`;
+      const app = document.getElementById('app');
+      document.body.insertBefore(s, app);
+      s.addEventListener('animationend', (e) => { if (e.target === s) s.remove(); });
+    }
+    const next = () => setTimeout(() => { ride(); next(); }, 40000 + Math.random() * 50000);
+    setTimeout(() => { ride(); next(); }, 15000 + Math.random() * 10000);
+    window.ADV_SLED = ride;
+  }
+
   function initClover() {
     const foot = $('.foot');
     if (!foot) return;
@@ -135,6 +189,7 @@
   }
 
   initCapi();
+  initSled();
   initClover();
   initBubbles();
 })();
